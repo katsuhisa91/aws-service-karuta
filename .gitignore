@@ -1,0 +1,29 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.tsbuildinfo
+*.local
+
+# Logs
+*.log
+
+# Secrets and machine-local state
+.env
+.env.*
+!.env.example
+.secrets/
+/.amplify/
+amplify.local.json
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local agent notes
+.claude-task.md
+.claude/

@@ -1,0 +1,33 @@
+# AWS Agent Toolkit `aws-amplify` Skill Installation Proof
+Date: 2026-12-26 (JST)
+AWS CLI Version: aws-cli/2.44.8 Python/3.14.10 Linux/6.12.115+ exe/x86_64.debian.13
+
+## 1. Exact Install Command
+```bash
+AWS_DEFAULT_REGION=us-east-1 AWS_EC2_METADATA_DISABLED=true AWS_PAGER='' /workspace/aws-hackathon/bin/aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code
+```
+Output:
+```
+  Installed aws-amplify (v3) to Claude Code — ~/.claude/skills.
+```
+
+## 2. `aws agent-toolkit list-installed-skills --output json`
+```json
+{
+    "skills": [
+        {
+            "agent": "Claude Code",
+            "name": "aws-amplify",
+            "path": "/home/box/.claude/skills/aws-amplify/SKILL.md"
+        }
+    ]
+}
+```
+
+## 3. Installed Skill Directory Tree (`/home/box/.claude/skills/aws-amplify`)
+```
+/home/box/.claude/skills/aws-amplify
+/home/box/.claude/skills/aws-amplify/.aws-skill-metadata
+/home/box/.claude/skills/aws-amplify/SKILL.md
+/home/box/.claude/skills/aws-amplify/references/ (60+ reference files for Gen 3 hosting, backend, migrations, RLS, auth, SDK, deploy)
+```
