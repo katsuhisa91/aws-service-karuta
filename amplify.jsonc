@@ -10,7 +10,7 @@
     // A block written here replaces the platform defaults whole, so keep emailAndPassword on.
     // Origins that Amplify hosts for this app are trusted without a trustedOrigins entry.
     "auth": {
-      "appName": "AWS Service Karuta",
+      "appName": "Service Karuta",
       "emailAndPassword": { "enabled": true, "minPasswordLength": 12 },
       "platform": { "hostedUi": { "enabled": true } }
     }
