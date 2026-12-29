@@ -35,6 +35,15 @@ describe('card content', () => {
     }
   });
 
+  it('has three non-empty clues per card, none repeated within a language', () => {
+    for (const lang of ['en', 'ja'] as const) {
+      const clues = SERVICES.flatMap((s) => s.clues.map((c) => c[lang].trim()));
+      expect(clues).toHaveLength(SERVICES.length * 3);
+      expect(clues.every(Boolean), lang).toBe(true);
+      expect(clues.filter((c, i) => clues.indexOf(c) !== i), lang).toEqual([]);
+    }
+  });
+
   it('lists real, distinct confusable peers', () => {
     for (const s of SERVICES) {
       expect(s.confusedWith.length, s.id).toBeGreaterThanOrEqual(3);

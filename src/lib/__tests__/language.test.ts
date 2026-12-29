@@ -13,9 +13,15 @@ describe('resolveLanguage', () => {
     expect(resolveLanguage(null, [tag])).toBe(expected);
   });
 
-  it('uses only the first preferred language', () => {
+  it('matches complete primary subtags only', () => {
+    expect(resolveLanguage(null, ['jam', 'en-US'])).toBe('en');
+    expect(resolveLanguage(null, ['eng', 'ja-JP'])).toBe('ja');
+  });
+
+  it('uses the first supported language', () => {
     expect(resolveLanguage(null, ['en-US', 'ja'])).toBe('en');
-    expect(resolveLanguage(null, ['fr-FR', 'ja-JP'])).toBe('en');
+    expect(resolveLanguage(null, ['fr-FR', 'ja-JP'])).toBe('ja');
+    expect(resolveLanguage(null, ['de-DE', 'en-GB', 'ja'])).toBe('en');
     expect(resolveLanguage(null, ['ja-JP', 'en-US'])).toBe('ja');
   });
 

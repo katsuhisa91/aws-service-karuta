@@ -1,3 +1,4 @@
+import { Translation } from './components/Translation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppContext } from './components/AppContext';
 import { Game } from './components/Game';
@@ -5,7 +6,6 @@ import { Home } from './components/Home';
 import { NotebookDialog } from './components/NotebookDialog';
 import { Results } from './components/Results';
 import { LanguageToggle } from './components/Toggles';
-import { STRINGS } from './data/i18n';
 import { FAMILIES } from './data/services';
 import {
   clearRemoteNotebook, isSignedIn, mergeNotebooks, pullNotebook, pushNotebook, saveDailyScore,
@@ -13,7 +13,7 @@ import {
 import { buildDailyRound, utcDateKey } from './lib/daily';
 import { buildReviewRound, buildRound, type DeckId, type Question } from './lib/deck';
 import type { Outcome } from './lib/scoring';
-import { isDue, localDateKey, recordSlap, reviewQueue, type Notebook } from './lib/srs';
+import { localDateKey, recordSlap, reviewQueue, type Notebook } from './lib/srs';
 import {
   loadDaily, loadNotebook, loadSettings, saveDaily, saveNotebook, saveSettings, type Settings,
 } from './lib/storage';
@@ -43,7 +43,6 @@ export function App() {
   const [toastState, setToast] = useState<{ id: number; message: string } | null>(null);
   const roundCount = useRef(0);
 
-  const s = STRINGS[settings.lang];
   const today = localDateKey();
   const dateKey = utcDateKey();
   const records = Object.values(notebook);
@@ -114,11 +113,11 @@ export function App() {
     if (result) go({ kind: 'results', deck: 'daily', outcomes: result.outcomes, dailyDate: dateKey });
   }
 
-  function deckTitle(deck: DeckId): string {
-    if (deck === 'all') return s.allTitle;
-    if (deck === 'daily') return s.dailyTitle;
-    if (deck === 'review') return s.reviewTitle;
-    return FAMILIES[deck].title[settings.lang];
+  function deckTitle(deck: DeckId) {
+    if (deck === 'all') return <Translation value={s => s.allTitle} />;
+    if (deck === 'daily') return <Translation value={s => s.dailyTitle} />;
+    if (deck === 'review') return <Translation value={s => s.reviewTitle} />;
+    return <Translation value={FAMILIES[deck].title} />;
   }
 
   return (
@@ -130,7 +129,7 @@ export function App() {
         </button>
         <div className="header-tools">
           <button type="button" className="btn quiet-btn" onClick={() => setNotebookOpen(true)}>
-            {s.notebookShort}{records.length > 0 && <span className="count">{records.length}</span>}
+            <Translation value={s => s.notebookShort} />{records.length > 0 && <span className="count">{records.length}</span>}
           </button>
           <LanguageToggle />
         </div>
@@ -140,8 +139,7 @@ export function App() {
         <Home
           dateKey={dateKey}
           daily={loadDaily(dateKey)}
-          weakCount={records.length}
-          dueCount={records.filter((r) => isDue(r, today)).length}
+          reviewCount={reviewQueue(notebook, today).length}
           onPlay={play}
           onViewDaily={viewDaily}
         />
@@ -170,7 +168,7 @@ export function App() {
         />
       )}
 
-      <footer className="site-footer">{s.footer}</footer>
+      <footer className="site-footer"><Translation value={s => s.footer} /></footer>
 
       {notebookOpen && (
         <NotebookDialog

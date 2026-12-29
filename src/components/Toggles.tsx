@@ -1,3 +1,4 @@
+import { Translation } from './Translation';
 import { speechSupported } from '../lib/speech';
 import { saveManualLang } from '../lib/storage';
 import { useApp } from './AppContext';
@@ -57,7 +58,7 @@ export function PlayToggles() {
         onClick={() => update({ voice: !settings.voice })}
       >
         <span className="switch-track" aria-hidden="true" />
-        {s.voice}
+        <Translation value={s => s.voice} />
       </button>
     </div>
   );

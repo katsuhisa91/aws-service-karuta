@@ -6,13 +6,14 @@ import { getContrast } from '../lib/contrast';
 import { shareText } from '../lib/daily';
 import { bestStreak, medalFor, totalScore, type Outcome } from '../lib/scoring';
 import { useApp } from './AppContext';
+import { Translation } from './Translation';
 import { ServiceIcon } from './ServiceIcon';
 
 /** `whenToPick` is written to follow "Pick it when"; in the table it stands alone. */
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function Results({ title, outcomes, dailyDate, canReview, onAgain, onReview, onHome, toast }: {
-  title: string;
+  title: React.ReactNode;
   outcomes: Outcome[];
   /** Set only for the official daily attempt. */
   dailyDate: string | null;
@@ -22,7 +23,7 @@ export function Results({ title, outcomes, dailyDate, canReview, onAgain, onRevi
   onHome: () => void;
   toast: (message: string) => void;
 }) {
-  const { s, tx, settings } = useApp();
+  const { s, settings } = useApp();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [verified, setVerified] = useState<boolean | null>(null);
   const missed = outcomes.filter((o) => !o.correct);
@@ -44,36 +45,36 @@ export function Results({ title, outcomes, dailyDate, canReview, onAgain, onRevi
       <section className="summary">
         <div>
           <p className="quiet">{title}</p>
-          <h1 ref={headingRef} tabIndex={-1}>{s.roundDone}</h1>
+          <h1 ref={headingRef} tabIndex={-1}><Translation value={s => s.roundDone} /></h1>
           <dl className="stats">
             <div><dt>{s.score}</dt><dd>{totalScore(outcomes)}</dd></div>
-            <div><dt>{s.accuracy}</dt><dd>{outcomes.filter((o) => o.correct).length}/{outcomes.length}</dd></div>
-            <div><dt>{s.bestCombo}</dt><dd>{bestStreak(outcomes)}</dd></div>
+            <div><dt><Translation value={s => s.accuracy} /></dt><dd>{outcomes.filter((o) => o.correct).length}/{outcomes.length}</dd></div>
+            <div><dt><Translation value={s => s.bestCombo} /></dt><dd>{bestStreak(outcomes)}</dd></div>
           </dl>
           <div className="actions">
-            <button type="button" className="btn primary" onClick={onAgain}>{dailyDate ? s.practiceAgain : s.again}</button>
-            {canReview && <button type="button" className="btn" onClick={onReview}>{s.reviewTitle}</button>}
-            <button type="button" className="btn" onClick={onHome}>{s.home}</button>
+            <button type="button" className="btn primary" onClick={onAgain}><Translation value={s => dailyDate ? s.practiceAgain : s.again} /></button>
+            {canReview && <button type="button" className="btn" onClick={onReview}><Translation value={s => s.reviewTitle} /></button>}
+            <button type="button" className="btn" onClick={onHome}><Translation value={s => s.home} /></button>
           </div>
         </div>
         {share && (
           <div className="share">
-            <h2>{s.share}</h2>
+            <h2><Translation value={s => s.share} /></h2>
             <pre>{share}</pre>
             <button
               type="button"
-              className="btn primary"
+              className="btn"
               onClick={async () => toast((await copyText(share)) ? s.copied : s.copyFailed)}
             >
               {s.copy}
             </button>
-            {verified !== null && <p className="quiet">{verified ? s.verified : s.notVerified}</p>}
+            {verified !== null && <p className="quiet"><Translation value={s => verified ? s.verified : s.notVerified} /></p>}
           </div>
         )}
       </section>
 
       <section>
-        <h2>{s.perCard}</h2>
+        <h2><Translation value={s => s.perCard} /></h2>
         <ol className="card-log">
           {outcomes.map((o) => (
             <li key={o.answerId}>
@@ -87,12 +88,12 @@ export function Results({ title, outcomes, dailyDate, canReview, onAgain, onRevi
 
       {missed.length > 0 && (
         <section>
-          <h2>{s.missedTitle}</h2>
+          <h2><Translation value={s => s.missedTitle} /></h2>
           <ul className="missed">
             {missed.map((o) => (
               <li key={o.answerId}>
                 <p className="contrast-pair">{getService(o.answerId).name} <span>{s.versus}</span> {getService(o.pickedId).name}</p>
-                <p>{tx(getContrast(o.answerId, o.pickedId).text)}</p>
+                <p><Translation value={getContrast(o.answerId, o.pickedId).text} /></p>
               </li>
             ))}
           </ul>
@@ -100,36 +101,39 @@ export function Results({ title, outcomes, dailyDate, canReview, onAgain, onRevi
       )}
 
       <section>
-        <h2>{s.matrixTitle}</h2>
-        <p className="quiet">{s.matrixIntro}</p>
+        <h2><Translation value={s => s.matrixTitle} /></h2>
+        <p className="quiet"><Translation value={s => s.matrixIntro} /></p>
         <table className="matrix">
           <thead>
             <tr>
-              <th scope="col">{s.colService}</th>
-              <th scope="col">{s.colResponsibility}</th>
-              <th scope="col">{s.colWhen}</th>
-              <th scope="col">{s.colConfused}</th>
+              <th scope="col"><Translation value={s => s.colService} /></th>
+              <th scope="col"><Translation value={s => s.colResponsibility} /></th>
+              <th scope="col"><Translation value={s => s.colWhen} /></th>
+              <th scope="col"><Translation value={s => s.colConfused} /></th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((service) => (
-              <tr key={service.id}>
-                <th scope="row">
-                  <span className="matrix-service">
-                    {settings.cardMode === 'icon' && <ServiceIcon id={service.id} size={32} />}
-                    {service.name}
-                  </span>
-                </th>
-                <td data-label={s.colResponsibility}>{tx(service.responsibility)}</td>
-                <td data-label={s.colWhen}>
-                  {capitalize(tx(service.whenToPick))}
-                  {service.note && <span className="note">{tx(service.note)}</span>}
-                </td>
-                <td data-label={s.colConfused}>
-                  {service.confusedWith.slice(0, 3).map((id) => getService(id).name).join(settings.lang === 'ja' ? '、' : ', ')}
-                </td>
-              </tr>
-            ))}
+            {rows.map((service) => {
+              const confused = service.confusedWith.slice(0, 3).map((id) => getService(id).name);
+              return (
+                <tr key={service.id}>
+                  <th scope="row">
+                    <span className="matrix-service">
+                      {settings.cardMode === 'icon' && <ServiceIcon id={service.id} size={32} />}
+                      {service.name}
+                    </span>
+                  </th>
+                  <td data-label={s.colResponsibility}><Translation value={service.responsibility} /></td>
+                  <td data-label={s.colWhen}>
+                    <Translation value={{ en: capitalize(service.whenToPick.en), ja: service.whenToPick.ja }} />
+                    {service.note && <span className="note"><Translation value={service.note} /></span>}
+                  </td>
+                  <td data-label={s.colConfused}>
+                    <Translation value={{ en: confused.join(', '), ja: confused.join('、') }} />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </section>

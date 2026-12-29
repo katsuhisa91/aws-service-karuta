@@ -93,3 +93,13 @@ export function loadDaily(dateKey: string): DailyResult | null {
 }
 
 export const saveDaily = (r: DailyResult): void => write('daily', r);
+
+export function hasSlapped(): boolean {
+  if (read('first-slap') === true) return true;
+  // Returning players may have saved rounds from before the coach was introduced.
+  const daily = read('daily');
+  return (isObject(daily) && Array.isArray(daily.outcomes) && daily.outcomes.some(isOutcome))
+    || Object.keys(loadNotebook()).length > 0;
+}
+
+export const rememberSlap = (): void => write('first-slap', true);

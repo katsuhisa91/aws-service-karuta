@@ -8,8 +8,12 @@ export function browserLanguages(
   return nav?.language ? [nav.language] : [];
 }
 
-/** A manual choice always wins. Otherwise only the most preferred browser language counts. */
+/** A manual choice always wins. Otherwise use the first supported browser language. */
 export function resolveLanguage(manual: Lang | null, languages: readonly string[]): Lang {
   if (manual) return manual;
-  return languages[0]?.toLowerCase().startsWith('ja') ? 'ja' : 'en';
+  for (const tag of languages) {
+    const [prefix] = tag.toLowerCase().split('-', 1);
+    if (prefix === 'ja' || prefix === 'en') return prefix;
+  }
+  return 'en';
 }

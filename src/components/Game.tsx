@@ -3,15 +3,17 @@ import { getService } from '../data/services';
 import { getContrast } from '../lib/contrast';
 import type { Question } from '../lib/deck';
 import { TIER_POINTS, scoreSlap, totalScore, type Outcome, type Tier } from '../lib/scoring';
+import { hasSlapped, rememberSlap } from '../lib/storage';
 import { speak, stopSpeaking } from '../lib/speech';
 import { useApp } from './AppContext';
+import { Translation } from './Translation';
 import { ServiceIcon } from './ServiceIcon';
 import { PlayToggles } from './Toggles';
 
 const TIERS: readonly Tier[] = [1, 2, 3];
 
 export function Game({ title, questions, practice, onSlap, onFinish, onExit }: {
-  title: string;
+  title: React.ReactNode;
   questions: Question[];
   practice: boolean;
   onSlap: (outcome: Outcome) => void;
@@ -19,6 +21,7 @@ export function Game({ title, questions, practice, onSlap, onFinish, onExit }: {
   onExit: () => void;
 }) {
   const { s } = useApp();
+  const [coach] = useState(() => !hasSlapped());
   const [index, setIndex] = useState(0);
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
   const question = questions[index]!;
@@ -27,6 +30,7 @@ export function Game({ title, questions, practice, onSlap, onFinish, onExit }: {
 
   function slap(pickedId: string, tier: Tier) {
     const result = scoreSlap({ answerId: question.answerId, pickedId, tier }, streak);
+    if (coach && index === 0) rememberSlap();
     setOutcomes([...outcomes, result]);
     onSlap(result);
   }
@@ -40,16 +44,17 @@ export function Game({ title, questions, practice, onSlap, onFinish, onExit }: {
     <main className="game">
       <div className="game-bar">
         <button type="button" className="btn quiet-btn" aria-label={s.exitLabel} onClick={onExit}>{s.exit}</button>
-        <h1 className="game-title">{title}{practice && <span className="tag">{s.practice}</span>}</h1>
+        <h1 className="game-title">{title}{practice && <span className="tag"><Translation value={s => s.practice} /></span>}</h1>
         <PlayToggles />
       </div>
       <div className="score-bar">
-        <span>{s.progress(index + 1, questions.length)}</span>
+        <span><Translation value={s => s.progress(index + 1, questions.length)} /></span>
         <span className="score-group">
-          <span>{s.combo} <b>{streak}</b></span>
-          <span>{s.score} <b>{totalScore(outcomes)}</b></span>
+          <span><Translation value={s => s.combo} /> <b>{streak}</b></span>
+          <span><Translation value={s => s.score} /> <b>{totalScore(outcomes)}</b></span>
         </span>
       </div>
+      {coach && index === 0 && <p className="coach" aria-hidden={!!outcome}><Translation value={s => s.coach} /></p>}
       <Turn
         key={index}
         question={question}
@@ -70,6 +75,14 @@ function Turn({ question, outcome, isLast, onSlap, onNext }: {
   onNext: () => void;
 }) {
   const { s, tx, lang, settings } = useApp();
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches);
+  const [clueHeight, setClueHeight] = useState<number>();
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 760px)');
+    const resize = () => setPhone(media.matches);
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
   const [tier, setTier] = useState<Tier>(1);
   const [paused, setPaused] = useState(false);
   const [inspected, setInspected] = useState<string | null>(null);
@@ -82,7 +95,10 @@ function Turn({ question, outcome, isLast, onSlap, onNext }: {
   const revealNext = () => setTier((t) => (t < 3 ? ((t + 1) as Tier) : t));
 
   function choose(id: string) {
-    if (!answered) onSlap(id, tier);
+    if (!answered) {
+      setClueHeight(clueRef.current?.getBoundingClientRect().height);
+      onSlap(id, tier);
+    }
     else if (id !== question.answerId) setInspected(id);
   }
 
@@ -90,7 +106,7 @@ function Turn({ question, outcome, isLast, onSlap, onNext }: {
   useEffect(() => {
     (answered ? nextRef : clueRef).current?.focus({ preventScroll: true });
     const root = rootRef.current;
-    if (root && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
+    if (!answered && root && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
   }, [answered]);
 
   const clue = tx(answer.clues[tier - 1]!);
@@ -138,6 +154,28 @@ function Turn({ question, outcome, isLast, onSlap, onNext }: {
     ?? (outcome && !outcome.correct ? outcome.pickedId : question.board.find((id) => answer.confusedWith[0] === id))
     ?? question.board.find((id) => id !== answer.id)!;
 
+  const explanation = outcome && (
+    <>
+      {phone && (
+        <>
+          {!outcome.correct && <p className="quiet"><Translation value={s => s.youPicked(getService(outcome.pickedId).name)} /></p>}
+          <p><Translation value={answer.responsibility} /></p>
+        </>
+      )}
+      <div className="contrast">
+        <h3><Translation value={s => s.whyNot} /></h3>
+        <p className="contrast-pair">{answer.name} <span>{s.versus}</span> {getService(compareId).name}</p>
+        <p className="contrast-text" aria-live="polite"><Translation value={getContrast(answer.id, compareId).text} /></p>
+        <p className="quiet"><Translation value={s => s.whyNotHint} /></p>
+      </div>
+      {answer.note && <p className="note"><Translation value={answer.note} /></p>}
+      <details>
+        <summary>{s.clueRecap}</summary>
+        <ol className="recap">{answer.clues.map((c, i) => <li key={i}><Translation value={c} /></li>)}</ol>
+      </details>
+    </>
+  );
+
   return (
     <div className="turn" ref={rootRef} onClick={releasePointerFocus}>
       <section className={`reading ${answered ? (outcome.correct ? 'is-correct' : 'is-wrong') : ''}`} aria-label={s.readingCard}>
@@ -145,10 +183,10 @@ function Turn({ question, outcome, isLast, onSlap, onNext }: {
         {!outcome ? (
           <div className="reading-body" ref={clueRef} tabIndex={-1}>
             <ol className="clues" aria-live="polite">
-              {TIERS.map((n) => (
-                <li key={n} className={n === tier ? 'current' : n < tier ? 'read' : 'unread'}>
+              {TIERS.slice(0, tier).map((n) => (
+                <li key={n} className={n === tier ? 'current' : 'read'}>
                   <span className="clue-label">{s.hint(n)} · {s.pts(TIER_POINTS[n])}</span>
-                  <p>{n <= tier ? tx(answer.clues[n - 1]!) : s.hidden}</p>
+                  <p><Translation value={answer.clues[n - 1]!} /></p>
                 </li>
               ))}
             </ol>
@@ -158,49 +196,39 @@ function Turn({ question, outcome, isLast, onSlap, onNext }: {
                   <div key={tier} className="timer-fill" style={{ animationPlayState: paused ? 'paused' : 'running' }} onAnimationEnd={revealNext} />
                 </div>
                 <div className="reading-actions">
-                  <button type="button" className="btn primary" onClick={revealNext}>{s.nextHint}</button>
+                  <button type="button" className="btn" onClick={revealNext}>{s.nextHint}</button>
                   <button type="button" className="btn" aria-pressed={paused} onClick={() => setPaused(!paused)}>
-                    {paused ? s.resume : s.pause}
+                    <Translation value={s => paused ? s.resume : s.pause} />
                   </button>
                 </div>
               </>
             ) : (
-              <p className="quiet last-hint">{s.lastHint}</p>
+              <p className="quiet last-hint"><Translation value={s => s.lastHint} /></p>
             )}
           </div>
         ) : (
-          <div className="reading-body">
+          <div className="reading-body" style={{ minHeight: phone ? clueHeight : undefined }}>
             <div className="verdict" role="status">
               <p className="verdict-word">
-                {outcome.correct ? s.correct : s.wrong}
+                <Translation value={s => outcome.correct ? s.correct : s.wrong} />
                 {outcome.correct && (
                   <span className="verdict-points">
-                    +{outcome.base}{outcome.bonus > 0 && <small> {s.comboPart(outcome.bonus)}</small>}
+                    +{outcome.base}{outcome.bonus > 0 && <small> <Translation value={s => s.comboPart(outcome.bonus)} /></small>}
                   </span>
                 )}
               </p>
-              {!outcome.correct && <p className="quiet">{s.youPicked(getService(outcome.pickedId).name)}</p>}
+              {!phone && !outcome.correct && <p className="quiet"><Translation value={s => s.youPicked(getService(outcome.pickedId).name)} /></p>}
               <div className="answer-line">
                 {settings.cardMode === 'icon' && <ServiceIcon id={answer.id} size={44} />}
                 <div>
                   <h2>{answer.name}</h2>
-                  <p>{tx(answer.responsibility)}</p>
+                  {!phone && <p><Translation value={answer.responsibility} /></p>}
                 </div>
               </div>
             </div>
-            <div className="contrast">
-              <h3>{s.whyNot}</h3>
-              <p className="contrast-pair">{answer.name} <span>{s.versus}</span> {getService(compareId).name}</p>
-              <p className="contrast-text" aria-live="polite">{tx(getContrast(answer.id, compareId).text)}</p>
-              <p className="quiet">{s.whyNotHint}</p>
-            </div>
-            {answer.note && <p className="note">{tx(answer.note)}</p>}
-            <details>
-              <summary>{s.clueRecap}</summary>
-              <ol className="recap">{answer.clues.map((c, i) => <li key={i}>{tx(c)}</li>)}</ol>
-            </details>
+            {!phone && explanation}
             <button type="button" className="btn primary next" ref={nextRef} onClick={onNext}>
-              {isLast ? s.seeResults : s.nextCard}
+              <Translation value={s => isLast ? s.seeResults : s.nextCard} />
             </button>
           </div>
         )}
@@ -225,25 +253,26 @@ function Turn({ question, outcome, isLast, onSlap, onNext }: {
                   <kbd aria-hidden="true">{i + 1}</kbd>
                   {settings.cardMode === 'icon' && <ServiceIcon id={id} size={52} />}
                   <span className="torifuda-name">{service.name}</span>
-                  {settings.cardMode === 'text' && <span className="badge">{tx(service.category)}</span>}
-                  {(isAnswer || isMiss) && <span className="stamp">{isAnswer ? s.answer : s.yourSlap}</span>}
+                  {settings.cardMode === 'text' && <span className="badge"><Translation value={service.category} /></span>}
+                  {(isAnswer || isMiss) && <span className="stamp"><Translation value={s => isAnswer ? s.answer : s.yourSlap} /></span>}
                 </button>
               </li>
             );
           })}
         </ul>
         <p className="keys" aria-hidden="true">
-          <span><kbd>1</kbd>–<kbd>{question.board.length}</kbd> {answered ? s.keysAfter[0] : s.keysPlay[0]}</span>
+          <span><kbd>1</kbd>–<kbd>{question.board.length}</kbd> <Translation value={s => answered ? s.keysAfter[0] : s.keysPlay[0]} /></span>
           {answered ? (
-            <span><kbd>Enter</kbd> {s.keysAfter[1]}</span>
+            <span><kbd>Enter</kbd> <Translation value={s => s.keysAfter[1]} /></span>
           ) : (
             <>
-              <span><kbd>Space</kbd> {s.keysPlay[1]}</span>
-              <span><kbd>P</kbd> {s.keysPlay[2]}</span>
+              <span><kbd>Space</kbd> <Translation value={s => s.keysPlay[1]} /></span>
+              <span><kbd>P</kbd> <Translation value={s => s.keysPlay[2]} /></span>
             </>
           )}
         </p>
       </section>
+      {phone && outcome && <div className="explanation">{explanation}</div>}
     </div>
   );
 }
